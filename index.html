@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Mouthful</title>
+<meta name="description" content="Put your toddler's live eyes and mouth on pictures of animals, food, trucks and more, then record one video of them trying to say each word. Works in your phone's browser, and nothing gets uploaded.">
+<meta property="og:title" content="Mouthful">
+<meta property="og:description" content="Put your toddler's live eyes and mouth on pictures of animals, food, trucks and more, then record one video of them trying to say each word. Works in your phone's browser, and nothing gets uploaded.">
+<meta property="og:image" content="icon-512.png">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mouthful">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--glass:rgba(18,18,22,.48);--line:rgba(255,255,255,.16);--ink:#fff;--red:#ff3b45}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b0b0f;color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;display:grid;place-items:center;touch-action:none}
+#cv{width:min(100vw,calc(100dvh*9/16));height:auto;aspect-ratio:9/16;display:block}
+#cam{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+</style>
+<div id="stage"><canvas id="cv" width="720" height="1280"></canvas></div>
+<video id="cam" playsinline muted autoplay></video>
+
+<style>
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;display:flex;justify-content:center;gap:8px;pointer-events:none}
+.pill{padding:8px 16px;border-radius:999px;font-weight:800;font-size:17px;display:flex;align-items:center;gap:10px}
+#count{font-weight:600;opacity:.7;font-size:14px}
+#hint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-weight:800;pointer-events:none;display:none;white-space:nowrap}
+#rec-time{display:none;color:#fff}
+#rec-time::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--red);display:inline-block;margin-right:8px;vertical-align:1px}
+.recording #rec-time{display:inline}
+.recording #count,.recording #opts{opacity:0;pointer-events:none}
+#bottom{position:fixed;left:0;right:0;bottom:0;padding:0 24px calc(env(safe-area-inset-bottom) + 22px);display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#rec{width:78px;height:78px;border-radius:50%;padding:6px;background:rgba(255,255,255,.22);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:3px solid #fff}
+#rec span{display:block;width:100%;height:100%;border-radius:50%;background:var(--red);transition:border-radius .2s,transform .2s}
+.recording #rec span{border-radius:10px;transform:scale(.55)}
+#opts{justify-self:start;height:44px;padding:0 16px;border-radius:999px;font-weight:800;font-size:15px}
+.arrow{position:fixed;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;display:grid;place-items:center}
+.arrow svg{width:22px;height:22px;stroke:#fff;stroke-width:2.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#prev{left:calc(env(safe-area-inset-left) + 10px)}#next{right:calc(env(safe-area-inset-right) + 10px)}
+.arrow:active{transform:translateY(-50%) scale(.92)}
+</style>
+<div id="top"><div class="pill glass"><span id="word">Ready</span><span id="count"></span><span id="rec-time">0:00</span></div></div>
+<div id="hint" class="pill glass">Looking for a face…</div>
+<button id="prev" class="arrow glass" aria-label="Previous picture"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="next" class="arrow glass" aria-label="Next picture"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<div id="bottom">
+  <button id="opts" class="glass" aria-label="Choose pictures">Pictures</button>
+  <button id="rec" aria-label="Record"><span></span></button>
+  <span></span>
+</div>
+
+<style>
+.sheet{position:fixed;inset:0;display:grid;place-items:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);background:rgba(8,8,12,.72);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.card{width:min(380px,100%);border-radius:28px;padding:26px 22px;text-align:center}
+.card h1{font-size:34px;line-height:1.05;margin:0 0 10px;font-weight:800}
+.card p{margin:0 0 18px;opacity:.85}
+.card ul{text-align:left;margin:0 0 22px;padding-left:20px;opacity:.85}
+.card li{margin:4px 0}
+.btn{width:100%;height:54px;border-radius:16px;background:#fff;color:#111;font-weight:800;font-size:18px}
+.btn.alt{background:rgba(255,255,255,.14);color:#fff;margin-top:10px}
+.btn[disabled]{opacity:.5}
+#status{min-height:22px;margin:14px 0 0;font-size:14px;opacity:.8}
+.sheet{overflow-y:auto}
+.cats{display:grid;gap:8px;margin:0 0 14px;text-align:left}
+.row{display:flex;align-items:center;gap:12px;text-align:left;min-height:48px;padding:0 14px;border-radius:14px;background:rgba(255,255,255,.08);cursor:pointer;font-weight:800}
+.row span{flex:1}.row small{font-weight:600;opacity:.6;font-size:14px}
+.row input{appearance:none;-webkit-appearance:none;width:24px;height:24px;margin:0;border-radius:7px;border:2px solid rgba(255,255,255,.5);display:grid;place-items:center;flex:none}
+.row input:checked{background:#fff;border-color:#fff}
+.row input:checked::after{content:"";width:6px;height:11px;border:solid #111;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.row input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row.shuf{margin-bottom:18px}
+.sec{font-size:14px;font-weight:800;opacity:.6;text-align:left;margin:0 0 8px}
+#review video{width:100%;max-height:52vh;border-radius:18px;background:#000;margin-bottom:16px}
+[hidden]{display:none!important}
+</style>
+<div id="start" class="sheet">
+  <div class="card glass">
+    <h1>Mouthful</h1>
+    <p>Arrows change the picture. Drag the face to move it, pinch to resize, double-tap to reset.</p>
+    <div class="sec">Pictures to include</div>
+    <div id="cats" class="cats"></div>
+    <label class="row shuf"><input type="checkbox" id="shuf"><span>Shuffle</span></label>
+    <button id="go" class="btn">Start camera</button>
+    <div id="status"></div>
+  </div>
+</div>
+<div id="review" class="sheet" hidden>
+  <div class="card glass">
+    <video id="clip" playsinline controls></video>
+    <button id="save" class="btn">Save video</button>
+    <button id="discard" class="btn alt">Record again</button>
+    <div id="saveMsg" style="min-height:22px;margin-top:12px;font-size:14px;opacity:.8"></div>
+  </div>
+</div>
+
+<script src="mp/face_mesh.js"></script>
+<script>
+{
+const PICS = [
+ // name, label, eye-mid x, eye-mid y, eye spacing (in 1080x1920 picture space), category
+ // Food (28)
+ ["apple","Apple",540,880,260,"Food"],
+ ["banana","Banana",530,880,180,"Food"],
+ ["cookie","Cookie",540,880,260,"Food"],
+ ["egg","Egg",560,890,160,"Food"],
+ ["milk","Milk",540,830,180,"Food"],
+ ["pizza","Pizza",540,760,240,"Food"],
+ ["popsicle","Popsicle",540,760,200,"Food"],
+ ["ice-cream","Ice cream",540,780,220,"Food"],
+ ["pancakes","Pancakes",540,1110,220,"Food"],
+ ["broccoli","Broccoli",540,700,230,"Food"],
+ ["avocado","Avocado",540,760,200,"Food"],
+ ["strawberry","Strawberry",540,860,240,"Food"],
+ ["spaghetti","Spaghetti",540,900,220,"Food"],
+ ["hamburger","Hamburger",540,764,286,"Food"],
+ ["hot-dog","Hot dog",540,800,190,"Food"],
+ ["taco","Taco",540,1019,276,"Food"],
+ ["pineapple","Pineapple",540,1000,250,"Food"],
+ ["watermelon","Watermelon",540,838,299,"Food"],
+ ["tomato","Tomato",540,960,270,"Food"],
+ ["cupcake","Cupcake",540,840,230,"Food"],
+ ["donut","Donut",540,850,230,"Food"],
+ ["pumpkin","Pumpkin",540,960,270,"Food"],
+ ["carrot","Carrot",540,720,200,"Food"],
+ ["corn","Corn",540,780,200,"Food"],
+ ["cake","Cake",540,1080,240,"Food"],
+ ["lollipop","Lollipop",540,740,250,"Food"],
+ ["grapes","Grapes",540,900,240,"Food"],
+ ["cheese","Cheese",540,1116,242,"Food"],
+ // Animals (34)
+ ["duck","Duck",640,720,140,"Animals"],
+ ["pig","Pig",540,860,260,"Animals"],
+ ["octopus","Octopus",540,700,220,"Animals"],
+ ["jellyfish","Jellyfish",540,700,180,"Animals"],
+ ["caterpillar","Caterpillar",540,710,160,"Animals"],
+ ["butterfly","Butterfly",540,860,260,"Animals"],
+ ["flamingo","Flamingo",540,960,170,"Animals"],
+ ["hippopotamus","Hippopotamus",540,760,280,"Animals"],
+ ["elephant","Elephant",540,760,220,"Animals"],
+ ["lion","Lion",540,828,264,"Animals"],
+ ["monkey","Monkey",540,828,240,"Animals"],
+ ["koala","Koala",540,840,300,"Animals"],
+ ["panda","Panda",540,870,288,"Animals"],
+ ["bear","Bear",540,840,264,"Animals"],
+ ["cow","Cow",540,828,264,"Animals"],
+ ["fox","Fox",540,840,240,"Animals"],
+ ["raccoon","Raccoon",540,864,276,"Animals"],
+ ["bunny","Bunny",540,972,252,"Animals"],
+ ["zebra","Zebra",540,852,252,"Animals"],
+ ["giraffe","Giraffe",540,800,210,"Animals"],
+ ["llama","Llama",540,830,190,"Animals"],
+ ["owl","Owl",540,815,270,"Animals"],
+ ["penguin","Penguin",540,790,230,"Animals"],
+ ["frog","Frog",540,840,260,"Animals"],
+ ["kangaroo","Kangaroo",540,740,190,"Animals"],
+ ["hedgehog","Hedgehog",540,960,220,"Animals"],
+ ["crocodile","Crocodile",454,957,194,"Animals"],
+ ["turtle","Turtle",540,902,268,"Animals"],
+ ["whale","Whale",640,900,230,"Animals"],
+ ["crab","Crab",540,950,240,"Animals"],
+ ["ladybug","Ladybug",540,1000,250,"Animals"],
+ ["bee","Bee",540,880,240,"Animals"],
+ ["chicken","Chicken",540,880,230,"Animals"],
+ ["squirrel","Squirrel",640,780,170,"Animals"],
+ // Dinosaurs (5)
+ ["brontosaurus","Brontosaurus",500,1070,200,"Dinosaurs"],
+ ["t-rex","T. rex",790,620,170,"Dinosaurs"],
+ ["triceratops","Triceratops",790,920,190,"Dinosaurs"],
+ ["stegosaurus","Stegosaurus",500,1060,220,"Dinosaurs"],
+ ["pterodactyl","Pterodactyl",540,770,170,"Dinosaurs"],
+ // Vehicles (13)
+ ["truck","Truck",400,900,170,"Vehicles"],
+ ["monster-truck","Monster truck",480,880,180,"Vehicles"],
+ ["race-car","Race car",640,990,140,"Vehicles"],
+ ["excavator","Excavator",430,1120,180,"Vehicles"],
+ ["helicopter","Helicopter",460,960,200,"Vehicles"],
+ ["fire-truck","Fire truck",420,990,190,"Vehicles"],
+ ["school-bus","School bus",470,1040,180,"Vehicles"],
+ ["garbage-truck","Garbage truck",390,930,200,"Vehicles"],
+ ["tractor","Tractor",690,1110,170,"Vehicles"],
+ ["airplane","Airplane",540,950,210,"Vehicles"],
+ ["ambulance","Ambulance",330,960,200,"Vehicles"],
+ ["submarine","Submarine",520,980,230,"Vehicles"],
+ ["train","Train",620,990,180,"Vehicles"],
+ // Things (13)
+ ["ball","Ball",540,860,260,"Things"],
+ ["balloon","Balloon",540,740,260,"Things"],
+ ["bath","Bath",540,1060,230,"Things"],
+ ["bubbles","Bubbles",540,840,240,"Things"],
+ ["muddy-puddle","Muddy puddle",540,1180,220,"Things"],
+ ["umbrella","Umbrella",540,780,240,"Things"],
+ ["robot","Robot",540,740,230,"Things"],
+ ["guitar","Guitar",540,1070,210,"Things"],
+ ["drum","Drum",540,1040,240,"Things"],
+ ["volcano","Volcano",540,1120,260,"Things"],
+ ["rainbow","Rainbow",540,1180,240,"Things"],
+ ["computer","Computer",540,750,240,"Things"],
+ ["present","Present",540,1030,250,"Things"],
+ // Space (9)
+ ["rocket","Rocket",540,920,160,"Space"],
+ ["astronaut","Astronaut",540,800,240,"Space"],
+ ["earth","Earth",540,860,260,"Space"],
+ ["saturn","Saturn",540,880,190,"Space"],
+ ["jupiter","Jupiter",540,860,260,"Space"],
+ ["black-hole","Black hole",540,880,180,"Space"],
+ ["moon","Moon",540,880,270,"Space"],
+ ["ufo","UFO",540,1000,240,"Space"],
+ ["comet","Comet",640,770,200,"Space"],
+ // S words (19)
+ ["snake","Snake",650,580,110,"S words"],
+ ["snail","Snail",560,830,230,"S words"],
+ ["star","Star",540,930,220,"S words"],
+ ["sun","Sun",540,860,250,"S words"],
+ ["snowman","Snowman",540,700,150,"S words"],
+ ["spider","Spider",540,920,170,"S words"],
+ ["shark","Shark",660,900,150,"S words"],
+ ["sock","Sock",540,700,180,"S words"],
+ ["spoon","Spoon",540,720,200,"S words"],
+ ["sandwich","Sandwich",540,700,220,"S words"],
+ ["skunk","Skunk",500,820,200,"S words"],
+ ["sloth","Sloth",540,895,210,"S words"],
+ ["seal","Seal",540,760,200,"S words"],
+ ["starfish","Starfish",540,960,230,"S words"],
+ ["sandcastle","Sandcastle",540,1030,220,"S words"],
+ ["skateboard","Skateboard",540,920,210,"S words"],
+ ["sunflower","Sunflower",540,740,230,"S words"],
+ ["snowflake","Snowflake",540,900,230,"S words"],
+ ["sunglasses","Sunglasses",540,960,300,"S words"]
+];
+const K = 720/1080, CW = 720, CH = 1280, ZOOM = 1.3;
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), cam = $("cam");
+const imgs = {};
+PICS.forEach(p => { const im = new Image(); im.src = `img/${p[0]}.jpg`; imgs[p[0]] = im; });
+
+let order = PICS.map((_, i) => i), pos = 0;
+const CATS = [...new Set(PICS.map(p => p[5]))];
+let prefs = { off: [], shuffle: false };
+try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem("tp-prefs") || "{}") }; } catch (e) {}
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem("tp-anchors") || "{}"); } catch (e) {}
+const cur = () => PICS[order[pos]];
+const anchor = () => { const p = cur(), s = saved[p[0]]; return s ? { ...s } : { x: p[2]*K, y: p[3]*K, d: p[4]*K }; };
+let A = anchor();
+const keep = () => { saved[cur()[0]] = A; try { localStorage.setItem("tp-anchors", JSON.stringify(saved)); } catch (e) {} };
+
+function showWord() {
+  $("word").textContent = cur()[1];
+  $("count").textContent = `${pos + 1} / ${order.length}`;
+  A = anchor();
+}
+function go(step) { pos = (pos + step + order.length) % order.length; showWord(); }
+
+// ---------- face tracking ----------
+let lm = null, frame = null, lastFace = 0;
+// contours, in order around each shape
+const EYE_A = [33,246,161,160,159,158,157,173,133,155,154,153,145,144,163,7];
+const EYE_B = [263,466,388,387,386,385,384,398,362,382,381,380,374,373,390,249];
+const LIPS = [61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146];
+const USED = [...new Set([...EYE_A, ...EYE_B, ...LIPS])];
+
+// One Euro filter: steady when still, quick when moving
+const al = (c, dt) => 1 / (1 + 1 / (2 * Math.PI * c * dt));
+class OE {
+  constructor(mc, b) { this.mc = mc; this.b = b; this.x = null; this.dx = 0; this.t = 0; }
+  f(x, t) {
+    if (this.x === null) { this.x = x; this.t = t; return x; }
+    const dt = Math.max(0.005, (t - this.t) / 1000); this.t = t;
+    this.dx += al(1, dt) * ((x - this.x) / dt - this.dx);
+    this.x += al(this.mc + this.b * Math.abs(this.dx), dt) * (x - this.x);
+    return this.x;
+  }
+}
+let F = null;
+function resetFilters() {
+  F = { p: {}, d: new OE(0.35, 0.002), r: new OE(0.5, 0.15), mx: new OE(0.8, 0.2), my: new OE(1.2, 0.4) };
+  USED.forEach(i => F.p[i] = [new OE(3, 0.02), new OE(3, 0.02)]);
+}
+
+const fcs = [0, 1, 2].map(() => document.createElement("canvas")), mk = document.createElement("canvas");
+// cut a shape out of the camera frame along its contour and stamp it on the picture
+function feature(fc, src, P, idx, sx0, sy0, grow, minH, s, roll, sx, sy, soft) {
+  const c = Math.cos(-roll), sn = Math.sin(-roll);
+  let cx = 0, cy = 0; idx.forEach(i => { cx += P[i].x; cy += P[i].y; }); cx /= idx.length; cy /= idx.length;
+  // contour in the stamp's local, level, mirrored space
+  let pts = idx.map(i => { const x = (P[i].x - cx) * s, y = (P[i].y - cy) * s; return [-(x * c - y * sn) * sx0, (x * sn + y * c) * sy0]; });
+  const hh = Math.max(...pts.map(p => Math.abs(p[1])));
+  if (hh < minH * s) pts = pts.map(p => [p[0], p[1] * (minH * s) / Math.max(hh, 0.5)]);
+  pts = pts.map(p => [p[0] * grow, p[1] * grow]);
+  const pad = soft * 2 + 4;
+  const w = Math.ceil(2 * Math.max(...pts.map(p => Math.abs(p[0]))) + pad * 2);
+  const h = Math.ceil(2 * Math.max(...pts.map(p => Math.abs(p[1]))) + pad * 2);
+  if (w < 6 || h < 6 || w > 2000 || h > 2000) return;
+  if (fc.width !== w || fc.height !== h) { fc.width = w; fc.height = h; }
+  const f = fc.getContext("2d");
+  f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = "source-over"; f.clearRect(0, 0, w, h);
+  f.translate(w / 2, h / 2); f.scale(-1, 1); f.rotate(-roll); f.scale(s, s);
+  f.drawImage(src, -cx, -cy);
+  // soft-edged mask drawn on its own canvas (a shadow of the contour), then applied
+  if (mk.width !== w || mk.height !== h) { mk.width = w; mk.height = h; }
+  const m = mk.getContext("2d"), off = 4000;
+  m.setTransform(1, 0, 0, 1, 0, 0); m.clearRect(0, 0, w, h);
+  m.shadowColor = "#000"; m.shadowBlur = soft; m.shadowOffsetX = off;
+  m.beginPath(); pts.forEach((p, k) => (k ? m.lineTo : m.moveTo).call(m, p[0] + w / 2 - off, p[1] + h / 2)); m.closePath();
+  m.fillStyle = "#000"; m.fill();
+  f.setTransform(1, 0, 0, 1, 0, 0);
+  f.globalCompositeOperation = "destination-in"; f.drawImage(mk, 0, 0);
+  f.globalCompositeOperation = "source-over";
+  // keep the shape's centre where the face says, relative to the anchor
+  ctx.drawImage(fc, sx - w / 2, sy - h / 2);
+}
+
+function draw() {
+  const im = imgs[cur()[0]];
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, 0, 0, CW, CH);
+  if (!lm || !frame) return;
+  const W2 = frame.width || cam.videoWidth, H2 = frame.height || cam.videoHeight, t = performance.now();
+  if (!F) resetFilters();
+  const P = {};
+  USED.forEach(i => P[i] = { x: F.p[i][0].f(lm[i].x * W2, t), y: F.p[i][1].f(lm[i].y * H2, t) });
+  const avg = ids => { let x = 0, y = 0; ids.forEach(i => { x += P[i].x; y += P[i].y; }); return { x: x / ids.length, y: y / ids.length }; };
+  const eA = avg([33, 133]), eB = avg([362, 263]);
+  // scale and tilt change the whole stamp, so they get the heaviest smoothing
+  const eyeD = F.d.f(Math.hypot(eB.x - eA.x, eB.y - eA.y), t);
+  const roll = F.r.f(Math.atan2(eB.y - eA.y, eB.x - eA.x), t);
+  const s = A.d * ZOOM / eyeD, c = Math.cos(-roll), sn = Math.sin(-roll);
+  const em = { x: (eA.x + eB.x) / 2, y: (eA.y + eB.y) / 2 };
+  const lc = avg(LIPS), vx = lc.x - em.x, vy = lc.y - em.y;
+  const mx = F.mx.f((vx * c - vy * sn) / eyeD, t), my = F.my.f((vx * sn + vy * c) / eyeD, t);
+  const wA = Math.hypot(P[133].x - P[33].x, P[133].y - P[33].y), wB = Math.hypot(P[263].x - P[362].x, P[263].y - P[362].y);
+  const wM = Math.hypot(P[291].x - P[61].x, P[291].y - P[61].y);
+  const soft = Math.max(2, A.d * 0.05);
+  // like the Snapchat lens: features bunched closer than on a real face
+  const EYE_GAP = 0.33, MOUTH_GAP = 0.58;
+  // image-left eye shows on the right of the mirrored screen
+  feature(fcs[0], frame, P, EYE_A, 1.12, 1.55, 1.08, wA * 0.2, s, roll, A.x + A.d * EYE_GAP, A.y, soft);
+  feature(fcs[1], frame, P, EYE_B, 1.12, 1.55, 1.08, wB * 0.2, s, roll, A.x - A.d * EYE_GAP, A.y, soft);
+  feature(fcs[2], frame, P, LIPS, 1.08, 1.12, 1.06, wM * 0.22, s, roll, A.x - mx * A.d * 0.75, A.y + my * A.d * MOUTH_GAP, soft);
+}
+
+function onResults(r) {
+  frame = r.image;
+  const f = r.multiFaceLandmarks && r.multiFaceLandmarks[0];
+  if (f) { lm = f; lastFace = performance.now(); }
+  else if (performance.now() - lastFace > 400) { lm = null; F = null; }
+  $("hint").style.display = lm ? "none" : "flex";
+  draw();
+}
+
+let mesh = null, running = false, busy = false;
+async function loop() {
+  if (!running) return;
+  if (!busy && cam.readyState >= 2) {
+    busy = true;
+    try { await mesh.send({ image: cam }); } catch (e) { console.warn(e); }
+    busy = false;
+  }
+  requestAnimationFrame(loop);
+}
+// keep the picture drawn even before tracking is up
+(function idle() { if (!running) { draw(); requestAnimationFrame(idle); } })();
+
+let stream = null;
+$("go").addEventListener("click", async () => {
+  if (!applyPicker()) return;
+  if (running) { $("start").hidden = true; return; }
+  const st = $("status"); $("go").disabled = true;
+  try {
+    st.textContent = "Asking for the camera…";
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true }); }
+    catch (e) {
+      if (e.name !== "NotAllowedError" && e.name !== "NotFoundError") throw e;
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } }); // no mic: video only
+    }
+    cam.srcObject = stream; await cam.play();
+    st.textContent = "Loading the face tracker…";
+    mesh = new FaceMesh({ locateFile: f => `mp/${f}` });
+    mesh.setOptions({ maxNumFaces: 1, refineLandmarks: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+    mesh.onResults(onResults);
+    await mesh.initialize();
+    running = true; $("start").hidden = true; $("go").disabled = false; showWord(); loop();
+    try { await navigator.wakeLock?.request("screen"); } catch (e) {}
+  } catch (e) {
+    console.warn(e);
+    $("go").disabled = false;
+    st.textContent = (e && (e.name === "NotAllowedError" || e.name === "NotFoundError"))
+      ? "Camera access was blocked. Allow the camera for this site in Safari settings and try again."
+      : "Something went wrong starting up. Reload and try again.";
+  }
+});
+
+// ---------- recording ----------
+// Repair Safari MediaRecorder MP4s. Safari writes some frame durations as -1 (players then think the
+// video runs for thousands of hours) and many as 0 (stutter). Re-derive them from each fragment's start time.
+function fixMp4(buf) {
+  const u = new Uint8Array(buf), v = new DataView(buf);
+  const box = (i) => {
+    let sz = v.getUint32(i), hdr = 8;
+    if (sz === 1) { sz = Number(v.getBigUint64(i + 8)); hdr = 16; }
+    else if (sz === 0) sz = u.length - i;
+    return { sz, hdr, t: String.fromCharCode(u[i + 4], u[i + 5], u[i + 6], u[i + 7]) };
+  };
+  const kids = (o, e, fn) => { for (let i = o; i + 8 <= e;) { const b = box(i); if (b.sz < 8) break; fn(b.t, i, b.sz, b.hdr); i += b.sz; } };
+  const tracks = {};
+  kids(0, u.length, (t, i, sz, h) => {
+    if (t !== "moof") return;
+    kids(i + h, i + sz, (t2, j, s2, h2) => {
+      if (t2 !== "traf") return;
+      const frag = { tid: 0, base: null, slots: [] };
+      kids(j + h2, j + s2, (t3, k, s3) => {
+        const fl = v.getUint32(k + 8) & 0xffffff;
+        if (t3 === "tfhd") frag.tid = v.getUint32(k + 12);
+        if (t3 === "tfdt") frag.base = (u[k + 8] === 1) ? Number(v.getBigUint64(k + 12)) : v.getUint32(k + 12);
+        if (t3 === "trun" && fl & 0x100) {
+          const n = v.getUint32(k + 12); let p = k + 16; if (fl & 1) p += 4; if (fl & 4) p += 4;
+          for (let s = 0; s < n && p + 4 <= k + s3; s++) {
+            frag.slots.push(p);
+            p += 4; if (fl & 0x200) p += 4; if (fl & 0x400) p += 4; if (fl & 0x800) p += 4;
+          }
+        }
+      });
+      (tracks[frag.tid] ||= []).push(frag);
+    });
+  });
+  let changed = 0;
+  for (const list of Object.values(tracks)) {
+    const good = []; list.forEach(f => f.slots.forEach(p => { const d = v.getUint32(p); if (d > 0 && d < 0x80000000) good.push(d); }));
+    good.sort((a, b) => a - b);
+    const typical = good.length ? good[good.length >> 1] : 1;
+    list.forEach((f, idx) => {
+      if (!f.slots.length) return;
+      const d = f.slots.map(p => v.getUint32(p));
+      if (!d.some(x => x === 0 || x >= 0x80000000)) return;
+      const next = list[idx + 1];
+      const total = (next && next.base != null && f.base != null && next.base > f.base) ? next.base - f.base : null;
+      const others = d.reduce((a, x) => a + (x >= 0x80000000 ? 0 : x), 0);
+      const nBad = d.filter(x => x >= 0x80000000).length;
+      // broken (-1) frames take whatever time is left in this fragment
+      const fill = total != null ? Math.max(1, Math.floor((total - others) / Math.max(1, nBad))) : typical;
+      for (let s = 0; s < d.length; s++) if (d[s] >= 0x80000000) d[s] = fill;
+      // zero-length frames get one tick, borrowed from the longest frame
+      for (let s = 0; s < d.length; s++) if (d[s] === 0) {
+        let m = 0; for (let q = 1; q < d.length; q++) if (d[q] > d[m]) m = q;
+        d[s] = 1; if (d[m] > 2) d[m] -= 1;
+      }
+      f.slots.forEach((p, s) => { if (v.getUint32(p) !== d[s]) { v.setUint32(p, d[s]); changed++; } });
+    });
+  }
+  return changed;
+}
+
+let rec = null, chunks = [], t0 = 0, timer = 0, blob = null, ext = "mp4";
+function pickType() {
+  for (const t of ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"])
+    if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+  return "";
+}
+$("rec").addEventListener("click", () => {
+  if (!running) return;
+  if (rec && rec.state === "recording") { rec.stop(); return; }
+  const out = cv.captureStream(30);
+  stream.getAudioTracks().forEach(t => out.addTrack(t));
+  const type = pickType(); ext = type.includes("webm") ? "webm" : "mp4";
+  try { rec = new MediaRecorder(out, type ? { mimeType: type, videoBitsPerSecond: 6e6 } : {}); }
+  catch (e) { $("word").textContent = "Recording isn't supported here"; return; }
+  chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    document.body.classList.remove("recording"); clearInterval(timer);
+    const mime = rec.mimeType || type || "video/mp4";
+    blob = new Blob(chunks, { type: mime });
+    if (mime.includes("mp4")) {
+      try { const buf = await blob.arrayBuffer(); fixMp4(buf); blob = new Blob([buf], { type: mime }); } catch (e) { console.warn(e); }
+    }
+    $("clip").src = URL.createObjectURL(blob); $("saveMsg").textContent = ""; $("review").hidden = false;
+  };
+  rec.start(1000); t0 = Date.now();
+  document.body.classList.add("recording"); $("rec").setAttribute("aria-label", "Stop");
+  timer = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $("rec-time").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; }, 250);
+});
+$("discard").addEventListener("click", () => { $("review").hidden = true; $("rec").setAttribute("aria-label", "Record"); $("clip").pause(); });
+$("save").addEventListener("click", async () => {
+  const msg = $("saveMsg");
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const name = `mouthful-${stamp}.${ext}`;
+  const file = new File([blob], name, { type: blob.type || (ext === "mp4" ? "video/mp4" : "video/webm") });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file] });
+      msg.textContent = "Done. Pick Save Video to put it in Photos.";
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") { msg.textContent = "Not saved."; return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  msg.textContent = "Saved to your downloads.";
+});
+
+// ---------- picture picker ----------
+$("cats").innerHTML = CATS.map((c, i) => `<label class="row"><input type="checkbox" id="cat${i}" data-c="${c}"><span>${c}</span><small>${PICS.filter(p => p[5] === c).length}</small></label>`).join("");
+function fillPicker() {
+  CATS.forEach((c, i) => { $("cat" + i).checked = !prefs.off.includes(c); });
+  $("shuf").checked = !!prefs.shuffle;
+}
+function applyPicker() {
+  const off = CATS.filter((c, i) => !$("cat" + i).checked);
+  if (off.length === CATS.length) return false;
+  prefs = { off, shuffle: $("shuf").checked };
+  try { localStorage.setItem("tp-prefs", JSON.stringify(prefs)); } catch (e) {}
+  order = PICS.map((p, i) => i).filter(i => !off.includes(PICS[i][5]));
+  if (prefs.shuffle) for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  pos = 0; showWord(); return true;
+}
+$("cats").addEventListener("change", () => {
+  const none = CATS.every((c, i) => !$("cat" + i).checked);
+  $("go").disabled = none; $("status").textContent = none ? "Pick at least one group." : "";
+});
+$("opts").addEventListener("click", () => { fillPicker(); $("go").textContent = "Done"; $("status").textContent = ""; $("start").hidden = false; });
+$("prev").addEventListener("click", () => go(-1));
+$("next").addEventListener("click", () => go(1));
+fillPicker();
+
+// ---------- gestures ----------
+const pts = new Map(); let mode = null, g0 = null, lastTap = 0;
+const toCanvas = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * CW / r.width, y: (e.clientY - r.top) * CH / r.height }; };
+const nearFace = p => Math.hypot(p.x - A.x, p.y - (A.y + A.d * 0.5)) < A.d * 1.3 + 40;
+const stage = $("stage");
+stage.addEventListener("pointerdown", e => {
+  stage.setPointerCapture(e.pointerId);
+  pts.set(e.pointerId, toCanvas(e));
+  if (pts.size === 2) {
+    if (mode !== "pinch") { const [a, b] = [...pts.values()]; mode = "pinch"; g0 = { dist: dist(a, b), d: A.d }; }
+  } else if (pts.size === 1) {
+    const p = toCanvas(e), now = performance.now();
+    if (now - lastTap < 300 && nearFace(p)) {
+      delete saved[cur()[0]];
+      try { localStorage.setItem("tp-anchors", JSON.stringify(saved)); } catch (er) {}
+      A = anchor(); mode = null; lastTap = 0; return;
+    }
+    lastTap = now; mode = "move"; g0 = { p, x: A.x, y: A.y };
+  }
+});
+stage.addEventListener("pointermove", e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, toCanvas(e));
+  if (mode === "move" && pts.size === 1) { const p = toCanvas(e); A.x = g0.x + p.x - g0.p.x; A.y = g0.y + p.y - g0.p.y; }
+  else if (mode === "pinch" && pts.size === 2 && g0.dist) { const [a, b] = [...pts.values()]; A.d = Math.min(700, Math.max(50, g0.d * dist(a, b) / g0.dist)); }
+});
+function end(e) {
+  if (!pts.has(e.pointerId)) return;
+  pts.delete(e.pointerId);
+  if (mode === "move" || mode === "pinch") keep();
+  if (!pts.size) mode = null;
+  else if (mode === "pinch" || mode === "done") mode = "done";
+}
+stage.addEventListener("pointerup", end);
+stage.addEventListener("pointercancel", end);
+// two-finger pinch via touch events too (iOS Safari is most reliable this way)
+const tdist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+stage.addEventListener("touchstart", e => { if (e.touches.length === 2) { mode = "pinch"; g0 = { tdist: tdist(e.touches), d: A.d }; e.preventDefault(); } }, { passive: false });
+stage.addEventListener("touchmove", e => {
+  if (e.touches.length === 2 && mode === "pinch" && g0.tdist) { A.d = Math.min(700, Math.max(50, g0.d * tdist(e.touches) / g0.tdist)); e.preventDefault(); }
+}, { passive: false });
+stage.addEventListener("touchend", e => { if (mode === "pinch" && e.touches.length < 2) { keep(); mode = "done"; } });
+["gesturestart", "gesturechange"].forEach(n => document.addEventListener(n, e => e.preventDefault()));
+addEventListener("keydown", e => { if (e.key === "ArrowRight") go(1); if (e.key === "ArrowLeft") go(-1); });
+
+const boot = () => { applyPicker(); $("word").textContent = cur()[1]; };
+boot();
+}
+</script>
+</body>
+</html>

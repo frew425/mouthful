@@ -1,0 +1,21 @@
+{
+  "name": "Mouthful",
+  "short_name": "Mouthful",
+  "description": "Put your toddler's live eyes and mouth on pictures of animals, food, trucks and more, then record one video of them trying to say each word. Works in your phone's browser, and nothing gets uploaded.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b0b0f",
+  "theme_color": "#0b0b0f",
+  "icons": [
+    {
+      "src": "icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
