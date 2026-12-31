@@ -7,3 +7,7 @@ Put your toddler's live eyes and mouth on pictures of animals, food, trucks and 
 - Tap the red button to record, again to stop, then **Save video**.
 
 Everything runs on the phone: face tracking uses MediaPipe Face Mesh (Apache 2.0), bundled in `mp/`.
+
+## Privacy
+
+Mouthful has no server. The camera, face tracking and recording all run in the browser on your phone. Nothing is uploaded or stored anywhere, and a video only exists on your phone if you choose to save it.
